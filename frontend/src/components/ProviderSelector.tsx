@@ -1,8 +1,7 @@
 import type { ProviderOption, ProviderView } from '../types/api';
 import { cx } from '../lib/format';
-import { Badge } from './ui';
+import { Badge, Info, segGroup, segItem } from './ui';
 
-const TAGS: Record<string, string> = { 'exchangerate-api': 'Existing', 'currencyapi-com': 'New', oanda: 'New' };
 
 /** Segmented control at the top of the dashboard: one provider, or all of them side by side. */
 export function ProviderSelector({ value, options, onChange, oandaRateType, onOandaRateTypeChange }: {
@@ -13,7 +12,7 @@ export function ProviderSelector({ value, options, onChange, oandaRateType, onOa
   onOandaRateTypeChange: (t: string) => void;
 }) {
   const items: { id: ProviderView; label: string; hint: string; option?: ProviderOption }[] = [
-    ...options.map((o) => ({ id: o.id as ProviderView, label: `${o.label} (${TAGS[o.id] ?? 'New'})`, hint: o.description, option: o })),
+    ...options.map((o) => ({ id: o.id as ProviderView, label: o.label, hint: o.description, option: o })),
     { id: 'compare', label: 'Compare All Providers', hint: 'Shows every provider side by side with the % difference from ExchangeRate-API. Read-only.' },
   ];
   const current = items.find((i) => i.id === value);
@@ -23,15 +22,13 @@ export function ProviderSelector({ value, options, onChange, oandaRateType, onOa
   const activeType = oanda?.rateTypes?.find((t) => t.id === (oandaRateType ?? oanda.defaultRateType));
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-sm" aria-labelledby="provider-heading">
+    <section className="rounded-xl border border-line/80 bg-card px-5 py-3 shadow-soft" aria-labelledby="provider-heading">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0">
-          <h2 id="provider-heading" className="text-base font-semibold text-slate-900">
-            Exchange rate provider
-          </h2>
-          <p className="text-sm text-slate-500">Used by the overview, converter and status below. Compare all providers before choosing one for Zybo.</p>
-        </div>
-        <div role="radiogroup" aria-label="Exchange rate provider" className="inline-flex flex-wrap rounded-lg bg-slate-100 p-1">
+        <h2 id="provider-heading" className="flex items-center text-base font-semibold text-ink">
+          Rate provider
+          <Info text="Choose where the rates come from, or compare all providers side by side. Reference (mid-market) rates, published daily – not bank buy/sell rates and not real-time. For invoices and payments use the rate agreed with your bank." />
+        </h2>
+        <div role="radiogroup" aria-label="Exchange rate provider" className={segGroup}>
           {items.map((i) => (
             <button
               key={i.id}
@@ -40,10 +37,7 @@ export function ProviderSelector({ value, options, onChange, oandaRateType, onOa
               aria-checked={value === i.id}
               title={i.hint}
               onClick={() => onChange(i.id)}
-              className={cx(
-                'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition',
-                value === i.id ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600 hover:text-slate-900',
-              )}
+              className={cx('inline-flex items-center gap-1.5', segItem(value === i.id))}
             >
               {i.label}
               {i.option && !i.option.configured && <Badge tone="warning">Key needed</Badge>}
@@ -53,9 +47,14 @@ export function ProviderSelector({ value, options, onChange, oandaRateType, onOa
       </div>
 
       {showRateType && oanda?.rateTypes && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2">
-          <span className="text-sm font-medium text-slate-700">OANDA rate type</span>
-          <div role="radiogroup" aria-label="OANDA rate type" className="inline-flex rounded-lg bg-slate-100 p-1">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-2">
+          <span className="flex items-center text-sm font-medium text-ink">
+            OANDA rate
+            <Info
+              text={`${activeType?.description ?? ''} Only what you view changes here. The ERP and the daily update use the server setting (${oanda.defaultRateType}).`}
+            />
+          </span>
+          <div role="radiogroup" aria-label="OANDA rate type" className={segGroup}>
             {oanda.rateTypes.map((t) => (
               <button
                 key={t.id}
@@ -64,26 +63,19 @@ export function ProviderSelector({ value, options, onChange, oandaRateType, onOa
                 aria-checked={(oandaRateType ?? oanda.defaultRateType) === t.id}
                 title={t.description}
                 onClick={() => onOandaRateTypeChange(t.id)}
-                className={cx(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition',
-                  (oandaRateType ?? oanda.defaultRateType) === t.id ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600 hover:text-slate-900',
-                )}
+                className={segItem((oandaRateType ?? oanda.defaultRateType) === t.id, 'sm')}
               >
                 {t.label.replace('Daily average ', '')}
               </button>
             ))}
           </div>
-          <span className="text-xs text-slate-500">
-            {activeType?.description} Only what you view changes here. The ERP and the daily update use the server setting (
-            {oanda.defaultRateType}).
-          </span>
         </div>
       )}
 
-      {!showRateType && <p className="mt-1 text-xs text-slate-500">{current?.hint}</p>}
       {notConfigured && (
-        <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-200">
-          {notConfigured.label} is not set up yet. {notConfigured.setupHint}
+        <p className="mt-2 flex items-center rounded-md bg-amber-50 px-3 py-1.5 text-sm text-amber-900 ring-1 ring-inset ring-amber-200">
+          {notConfigured.label}: API key not set up
+          <Info text={notConfigured.setupHint ?? ''} />
         </p>
       )}
     </section>

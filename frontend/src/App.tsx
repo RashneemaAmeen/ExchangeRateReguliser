@@ -4,7 +4,7 @@ import { useComparison } from './hooks/useComparison';
 import { useErpPreview } from './hooks/useErpPreview';
 import { useExchangeRates } from './hooks/useExchangeRates';
 import { cx } from './lib/format';
-import { PROVIDER_IDS } from './lib/providers';
+import { isVisibleProvider, PROVIDER_IDS } from './lib/providers';
 import { DashboardPage } from './pages/DashboardPage';
 import { ErpIntegrationPage } from './pages/ErpIntegrationPage';
 import { exchangeRateApi } from './services/api';
@@ -69,7 +69,6 @@ export default function App() {
   const [providerOptions, setProviderOptions] = useState<ProviderOption[]>([
     { id: 'exchangerate-api', label: 'ExchangeRate-API', description: 'Existing integration.', configured: true, setupHint: null, rateTypes: null, defaultRateType: null },
     { id: 'currencyapi-com', label: 'currencyapi.com', description: 'Second integration for comparison.', configured: true, setupHint: null, rateTypes: null, defaultRateType: null },
-    { id: 'oanda', label: 'OANDA', description: 'Third integration for comparison.', configured: true, setupHint: null, rateTypes: null, defaultRateType: null },
   ]);
   const comparing = providerView === 'compare';
   // In Compare Both, the status, converter and history use the existing provider (the reference).
@@ -77,7 +76,7 @@ export default function App() {
   // The chosen OANDA rate type only affects what is viewed; the ERP always uses the server's configured type.
   const viewRateType = dataProvider === 'oanda' ? (oandaRateType ?? undefined) : undefined;
   const rates = useExchangeRates(target, selected, dataProvider, viewRateType);
-  const comparison = useComparison(target, selected, comparing, oandaRateType ?? undefined);
+  const comparison = useComparison(target, selected, comparing, oandaRateType ?? undefined, PROVIDER_IDS);
 
   // ERP Integration state – one effective-rate provider at a time (comparison never feeds the ERP).
   const [erpProvider, setErpProvider] = useState<ProviderId>(() => load(ERP_PROVIDER_KEY, isProviderId, 'exchangerate-api'));
@@ -87,7 +86,7 @@ export default function App() {
   useEffect(() => {
     exchangeRateApi
       .getProviders()
-      .then((r) => setProviderOptions(r.providers))
+      .then((r) => setProviderOptions(r.providers.filter((p) => isVisibleProvider(p.id))))
       .catch(() => {
         /* keep defaults; errors show per provider */
       });
@@ -108,13 +107,13 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-line/80 bg-white/90 shadow-soft backdrop-blur">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-8 gap-y-2 px-4 sm:px-6">
           <div className="flex items-center gap-3 py-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-sm font-bold text-white">FX</div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-primary to-primary-hover text-sm font-bold text-white shadow-sm">FX</div>
             <div>
-              <h1 className="text-base font-semibold leading-tight text-slate-900">Exchange Rate Automation</h1>
-              <p className="text-xs text-slate-500">Proof of concept · ERP (Zybo) rate feed</p>
+              <h1 className="text-base font-semibold leading-tight text-ink">Exchange Rate Automation</h1>
+              <p className="text-xs text-muted">Proof of concept · ERP (Zybo) rate feed</p>
             </div>
           </div>
           <nav aria-label="Main" className="flex self-stretch">
@@ -125,7 +124,7 @@ export default function App() {
                 className={({ isActive }) =>
                   cx(
                     'flex items-center border-b-2 px-4 text-sm font-medium transition',
-                    isActive ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                    isActive ? 'border-primary bg-aqua/70 text-primary' : 'border-transparent text-muted hover:border-line hover:bg-powder/40 hover:text-ink',
                   )
                 }
               >
@@ -133,7 +132,7 @@ export default function App() {
               </NavLink>
             ))}
           </nav>
-          <span className="ml-auto rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+          <span className="ml-auto rounded-full bg-cream px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-300/70">
             POC – not connected to production ERP
           </span>
         </div>
@@ -183,7 +182,7 @@ export default function App() {
         </Routes>
       </main>
 
-      <footer className="mx-auto w-full max-w-[1600px] px-4 pb-6 text-xs text-slate-500 sm:px-6">
+      <footer className="mx-auto w-full max-w-[1600px] px-4 pb-6 text-xs text-muted sm:px-6">
         Technical feasibility POC. No data is written to Zybo or any database. Timestamps shown in UAE time (GST, UTC+4).
       </footer>
     </div>

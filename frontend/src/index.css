@@ -1,13 +1,44 @@
 @import 'tailwindcss';
 
+/*
+ * Ocean Breeze theme. Every colour the components use comes from these tokens, so the look can be changed here.
+ * Tailwind turns each --color-* into utilities: bg-primary, text-ink, border-line, bg-aqua/50, ring-primary/30 …
+ */
 @theme {
   --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --font-mono: 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+
+  --color-primary: #008c9e; /* primary teal */
+  --color-primary-hover: #007480;
+  --color-page: #eaf6fc; /* page background */
+  --color-card: #ffffff;
+  --color-aqua: #ddf5f9; /* pastel aqua */
+  --color-cream: #fff3df; /* pastel cream */
+  --color-mint: #e0f8ea; /* pastel mint */
+  --color-lavender: #ede7fc; /* pastel lavender */
+  --color-powder: #e1effe; /* pastel blue */
+  --color-thead: #dff0fc; /* table header */
+  --color-ink: #172b4d; /* main text */
+  --color-muted: #64748b; /* secondary text */
+  --color-line: #d4e4f0; /* borders */
+
+  --shadow-soft: 0 1px 2px rgb(23 43 77 / 0.04), 0 6px 18px -8px rgb(0 140 158 / 0.18);
 }
 
 @layer base {
   body {
-    @apply bg-slate-100 text-slate-800 antialiased;
+    @apply text-ink antialiased;
+    /* Airy blue → aqua gradient with faint ocean waves at the bottom right. Fixed and painted behind everything,
+       so it never affects scrolling, reading or clicking. */
+    background-color: var(--color-page);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 260' preserveAspectRatio='none'%3E%3Cpath d='M0 170 C 140 120 260 210 400 165 S 660 110 800 150 V260 H0Z' fill='%23008C9E' fill-opacity='0.06'/%3E%3Cpath d='M0 205 C 160 165 300 245 450 205 S 690 160 800 195 V260 H0Z' fill='%2300A6B8' fill-opacity='0.07'/%3E%3Cpath d='M0 235 C 180 210 340 262 500 232 S 720 205 800 228 V260 H0Z' fill='%23008C9E' fill-opacity='0.05'/%3E%3C/svg%3E"),
+      linear-gradient(165deg, var(--color-page) 0%, #eef9fd 45%, var(--color-aqua) 100%);
+    background-repeat: no-repeat, no-repeat;
+    background-position: right bottom, center;
+    background-size: min(900px, 75vw) 240px, cover;
+    background-attachment: fixed, fixed;
+    min-height: 100vh;
   }
 }
 

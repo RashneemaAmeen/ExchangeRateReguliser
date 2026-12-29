@@ -3,9 +3,9 @@ import { erpApi } from '../services/api';
 import type { AuditEvent, EffectiveRate, ProviderId, ProviderOption, RateHistoryEntry } from '../types/api';
 import type { useErpPreview } from '../hooks/useErpPreview';
 import { cx, formatDateTime, groupDigits } from '../lib/format';
-import { providerTone } from '../lib/providers';
-import { Alert, Badge, Button, Card, Field, inputClass } from './ui';
-import { DailyUpdatePanel } from './DailyUpdatePanel';
+import { Alert, Badge, Button, Card, Field, Info, inputClass, segGroup, segItem, tableBody } from './ui';
+import { CountryNav, CountryOverview, SimulationBadge, SummaryCards } from './erp/ErpWidgets';
+import { Icon } from './erp/icons';
 
 function currencyLabel(code: string): string {
   try {
@@ -53,15 +53,15 @@ export function ErpPreview({ erp, provider, onProviderChange, providerOptions, c
     <Card
       title={
         <span className="flex items-center gap-2">
-          Branches Exchange Rate <Badge tone="violet">Simulation</Badge>
+          Branches Exchange Rate <SimulationBadge />
         </span>
       }
-      subtitle="Rates update automatically and apply to all branches of each country. Read-only except for the rate editor. Nothing is written to Zybo."
+      subtitle="Updated automatically · applies to all branches · simulation only"
       actions={
         <>
           <div className="mr-2 flex items-center gap-2" role="radiogroup" aria-label="Effective ERP rate provider">
-            <span className="text-xs font-medium text-slate-500">Effective rates from</span>
-            <div className="inline-flex rounded-lg bg-slate-100 p-1">
+            <span className="text-xs font-medium text-muted">Effective rates from</span>
+            <div className={segGroup}>
               {providerOptions.map((o) => (
                 <button
                   key={o.id}
@@ -69,10 +69,7 @@ export function ErpPreview({ erp, provider, onProviderChange, providerOptions, c
                   role="radio"
                   aria-checked={provider === o.id}
                   onClick={() => onProviderChange(o.id)}
-                  className={cx(
-                    'rounded-md px-2.5 py-1 text-xs font-medium transition',
-                    provider === o.id ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600 hover:text-slate-900',
-                  )}
+                  className={segItem(provider === o.id, 'sm')}
                 >
                   {o.label}
                 </button>
@@ -80,9 +77,11 @@ export function ErpPreview({ erp, provider, onProviderChange, providerOptions, c
             </div>
           </div>
           <Button size="sm" onClick={async () => setSql(await erpApi.sql(provider, selectedCountry ?? undefined))} disabled={!selectedCountry}>
+            <Icon name="code" className="h-3.5 w-3.5" />
             View SQL preview
           </Button>
           <Button size="sm" onClick={() => setShowAudit((v) => !v)} aria-expanded={showAudit}>
+            <Icon name="clipboard" className="h-3.5 w-3.5" />
             {showAudit ? 'Hide audit log' : 'Audit log'}
           </Button>
           {erp.isEditor && (
@@ -100,16 +99,10 @@ export function ErpPreview({ erp, provider, onProviderChange, providerOptions, c
       }
     >
       <div className="space-y-3">
-        <div className="grid gap-3 xl:grid-cols-2">
-          <EditorBar erp={erp} />
-          <DailyUpdatePanel schedule={erp.schedule} canRun={erp.isEditor} onRunNow={() => void erp.runNow()} busy={erp.busy === 'runNow'} compact />
-        </div>
+        <SummaryCards erp={erp} />
 
         {providerOptions.find((o) => o.id === provider && !o.configured) && (
-          <Alert tone="warning" title={`${providerLabel} is not set up`}>
-            {providerOptions.find((o) => o.id === provider)?.setupHint} No effective rates exist for it until a key is added and the next
-            automatic update runs.
-          </Alert>
+          <Alert tone="warning" title={`${providerLabel}: API key not set up`} />
         )}
 
         {erp.error && (
@@ -123,111 +116,48 @@ export function ErpPreview({ erp, provider, onProviderChange, providerOptions, c
           </Alert>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-          <nav aria-label="Countries" className="rounded-lg border border-slate-200 bg-slate-50">
-            <p className="border-b border-slate-200 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Country</p>
-            <ul className="py-1">
-              {(data?.countries ?? []).map((c) => {
-                const active = c.code === selectedCountry;
-                const s = data?.countrySummary.find((x) => x.countryCode === c.code);
-                return (
-                  <li key={c.code}>
-                    <button
-                      type="button"
-                      onClick={() => setCountryCode(c.code)}
-                      aria-current={active ? 'true' : undefined}
-                      className={cx(
-                        'flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition',
-                        active ? 'bg-teal-700 text-white' : 'text-slate-700 hover:bg-white',
-                      )}
-                    >
-                      <span
-                        className={cx(
-                          'w-7 shrink-0 rounded px-1 py-0.5 text-center font-mono text-[10px] font-semibold',
-                          active ? 'bg-teal-900/40 text-teal-50' : 'bg-white text-slate-500 ring-1 ring-slate-200',
-                        )}
-                      >
-                        {c.code}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium leading-tight">{c.name}</span>
-                        <span className={cx('block font-mono text-xs', active ? 'text-teal-100' : 'text-slate-500')}>{c.baseCurrency}</span>
-                      </span>
-                      {s && (s.overrides > 0 || s.held > 0) && (
-                        <span className="flex shrink-0 flex-col items-end gap-0.5 text-[10px] font-semibold">
-                          {s.overrides > 0 && (
-                            <span className={cx('rounded-full px-1.5', active ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-800')}>
-                              {s.overrides} manual
-                            </span>
-                          )}
-                          {s.held > 0 && (
-                            <span className={cx('rounded-full px-1.5', active ? 'bg-rose-200 text-rose-950' : 'bg-rose-100 text-rose-800')}>
-                              {s.held} held
-                            </span>
-                          )}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+        <div className="grid gap-4 lg:grid-cols-[17rem_1fr]">
+          <CountryNav
+            countries={data?.countries ?? []}
+            summary={data?.countrySummary ?? []}
+            selected={selectedCountry}
+            onSelect={setCountryCode}
+          />
 
           <div className="min-w-0 space-y-4">
             {country ? (
               <>
-                <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">
-                      {country.name} · Base currency · Rates from {providerLabel}
-                    </p>
-                    <p className="mt-0.5 flex items-baseline gap-2">
-                      <span className="font-mono text-3xl font-bold text-teal-900">{country.baseCurrency}</span>
-                      <span className="text-sm text-teal-900">{currencyLabel(country.baseCurrency)}</span>
-                    </p>
-                    <p className="mt-1 text-xs text-teal-800">
-                      Exchange rate = {country.baseCurrency} per 1 unit of foreign currency (e.g. 1 USD = ? {country.baseCurrency}).{' '}
-                      {data?.branchNotice ?? 'Effective exchange rates apply to all branches under the selected country.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    <Badge tone="success">Automatic: {counts.automatic}</Badge>
-                    <Badge tone="warning">Manual override: {counts.manual}</Badge>
-                    {counts.held > 0 && <Badge tone="danger">Held: {counts.held}</Badge>}
-                  </div>
-                </div>
-
+                <CountryOverview country={country} currencyName={currencyLabel(country.baseCurrency)} counts={counts} providerLabel={providerLabel} />
 
                 {showAudit && <AuditPanel provider={provider} country={country.code} refreshKey={data} />}
 
-                <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="min-w-full divide-y divide-slate-200 text-sm">
-                    <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <div className="overflow-x-auto rounded-xl border border-line/80 bg-card shadow-soft">
+                  <table className="min-w-full divide-y divide-line text-sm">
+                    <thead className="bg-thead text-left text-xs font-semibold uppercase tracking-wide text-ink/70">
                       <tr>
                         <th className="px-3 py-3">Code</th>
                         <th className="px-3 py-3">Currency</th>
                         <th className="px-3 py-3 text-right">Exchange Rate ({country.baseCurrency})</th>
                         <th className="px-3 py-3">Effective Date</th>
-                        <th className="px-3 py-3">Source</th>
                         <th className="px-3 py-3">Rate Type</th>
                         <th className="px-3 py-3">Last Updated</th>
                         <th className="px-3 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
+                    <tbody className={tableBody}>
                       {rates.length === 0 && (
                         <tr>
-                          <td colSpan={8} className="px-4 py-10 text-center text-slate-500">
+                          <td colSpan={7} className="px-4 py-10 text-center text-muted">
                             No rates yet for {country.name} from {providerLabel}. They appear after the next automatic update
                             {erp.isEditor ? ' – or use “Run update now”.' : '.'}
                           </td>
                         </tr>
                       )}
-                      {rates.map((r) => (
+                      {rates.map((r, i) => (
                         <RateRow
                           key={r.currencyCode}
                           r={r}
+                          stripe={i % 2 === 1}
                           isEditor={erp.isEditor}
                           busy={erp.busy}
                           onEdit={() => setEditFor(r)}
@@ -241,7 +171,7 @@ export function ErpPreview({ erp, provider, onProviderChange, providerOptions, c
                 </div>
               </>
             ) : (
-              <p className="px-4 py-10 text-center text-sm text-slate-500">Loading countries…</p>
+              <p className="px-4 py-10 text-center text-sm text-muted">Loading countries…</p>
             )}
           </div>
         </div>
@@ -263,73 +193,10 @@ export function ErpPreview({ erp, provider, onProviderChange, providerOptions, c
   );
 }
 
-function EditorBar({ erp }: { erp: ReturnType<typeof useErpPreview> }) {
-  const [open, setOpen] = useState(false);
-  const [passcode, setPasscode] = useState('');
-  const info = erp.session;
-  if (!info) return null;
-
-  if (info.session) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">
-        <span>
-          Signed in as <strong>{info.session.name}</strong> (rate editor). You can edit individual rates; every change is recorded in the audit log.
-        </span>
-        <Button size="sm" onClick={() => void erp.logout()}>
-          Sign out
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>
-          <strong className="text-slate-900">Read-only view.</strong> Rates update automatically.{' '}
-          {info.editorConfigured
-            ? `Only the rate editor (${info.editorName}) can change a rate.`
-            : 'Manual editing is turned off: no rate-editor passcode is set on the server.'}
-        </span>
-        {info.editorConfigured && !open && (
-          <Button size="sm" onClick={() => setOpen(true)}>
-            Sign in as rate editor
-          </Button>
-        )}
-      </div>
-      {open && (
-        <form
-          className="mt-2 flex flex-wrap items-end gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await erp.login(passcode)) {
-              setPasscode('');
-              setOpen(false);
-            }
-          }}
-        >
-          <Field label={`Passcode for ${info.editorName}`}>
-            <input
-              id="editor-passcode"
-              type="password"
-              autoComplete="current-password"
-              className={inputClass}
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              autoFocus
-            />
-          </Field>
-          <Button type="submit" variant="primary" loading={erp.busy === 'login'} disabled={!passcode}>
-            Sign in
-          </Button>
-          <Button onClick={() => setOpen(false)}>Cancel</Button>
-        </form>
-      )}
-    </div>
-  );
-}
-
-function RateRow({ r, isEditor, busy, onEdit, onResume, onAccept, onHistory }: {
+function RateRow({ r, stripe, isEditor, busy, onEdit, onResume, onAccept, onHistory }: {
   r: EffectiveRate;
+  /** Very light alternate-row background (not applied over the manual / held tints). */
+  stripe: boolean;
   isEditor: boolean;
   busy: string | null;
   onEdit: () => void;
@@ -339,51 +206,49 @@ function RateRow({ r, isEditor, busy, onEdit, onResume, onAccept, onHistory }: {
 }) {
   const manual = r.rateType === 'MANUAL_OVERRIDE';
   return (
-    <tr className={cx('align-top', manual && 'bg-amber-50/60', r.held && !manual && 'bg-rose-50/40')}>
-      <td className="whitespace-nowrap px-3 py-3 font-mono font-semibold">{r.currencyCode}</td>
-      <td className="px-3 py-3 text-slate-700">{r.currencyName}</td>
-      <td className="tabular whitespace-nowrap px-3 py-3 text-right font-mono" title={r.rate ? `1 ${r.currencyCode} = ${r.rate} ${r.baseCurrency}` : undefined}>
-        <span className={cx(manual && 'font-semibold text-amber-800')}>{r.rate ? groupDigits(r.rate) : '—'}</span>
-        {manual && r.override && <div className="mt-0.5 text-xs text-slate-500">was {r.override.previousRate ?? '—'}</div>}
-        {manual && r.latestApi && <div className="text-xs text-slate-500">API now {r.latestApi.rate}</div>}
-        {!manual && r.changePercent && !r.held && (
-          <div className="mt-0.5 text-xs text-slate-500" title="Change at the last update vs the rate before">
-            {signed(r.changePercent)} vs previous
-          </div>
+    <tr className={cx('align-middle', manual ? 'bg-amber-50/60' : r.held ? 'bg-rose-50/40' : stripe && 'bg-powder/25')}>
+      <td className="whitespace-nowrap px-3 py-2.5 font-mono font-semibold">{r.currencyCode}</td>
+      <td className="px-3 py-2.5 text-ink">{r.currencyName}</td>
+      <td
+        className="tabular whitespace-nowrap px-3 py-2.5 text-right font-mono"
+        title={
+          r.rate
+            ? `1 ${r.currencyCode} = ${r.rate} ${r.baseCurrency}${!manual && r.changePercent ? ` · change at last update ${signed(r.changePercent)}` : ''} · source: ${manual ? 'manual rate' : r.source}`
+            : undefined
+        }
+      >
+        <span className={cx('font-semibold', manual && 'text-amber-800')}>{r.rate ? groupDigits(r.rate) : '—'}</span>
+        {manual && (
+        <Info
+          text={[
+            r.rate ? `1 ${r.currencyCode} = ${r.rate} ${r.baseCurrency}.` : 'No rate yet.',
+            manual && r.override ? `Was ${r.override.previousRate ?? '—'} before the manual override.` : null,
+            manual && r.latestApi ? `Latest API rate: ${r.latestApi.rate}.` : null,
+            !manual && r.changePercent ? `Change at the last update: ${signed(r.changePercent)}.` : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        />
         )}
         {r.held && (
-          <div className="mt-1 max-w-56 whitespace-normal rounded bg-rose-50 px-2 py-1 text-left text-xs text-rose-800 ring-1 ring-rose-200">
-            Update held: API {r.held.apiRate} ({signed(r.held.deviationPercent)}). {r.held.reason}
-          </div>
+          <span className="ml-2 inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 font-sans text-xs font-medium text-rose-800 ring-1 ring-inset ring-rose-200">
+            Update held
+            <Info text={`API rate ${r.held.apiRate} (${signed(r.held.deviationPercent)}). ${r.held.reason}`} />
+          </span>
         )}
       </td>
-      <td className="whitespace-nowrap px-3 py-3">{r.effectiveDate ?? '—'}</td>
-      <td className="px-3 py-3 text-xs text-slate-600" title={r.source}>
-        <Badge tone={providerTone(r.providerId)}>{r.providerName}</Badge>
-        <div className="mt-1">
-          {manual ? 'Manual rate' : r.rateLabel}
-          {!manual && r.source.includes('cross via') && <span className="text-slate-400"> · cross via AED</span>}
-        </div>
-      </td>
-      <td className="px-3 py-3">
+      <td className="whitespace-nowrap px-3 py-2.5">{r.effectiveDate ?? '—'}</td>
+      <td className="whitespace-nowrap px-3 py-2.5">
         {manual ? <Badge tone="warning">Manual override</Badge> : <Badge tone="success">Automatic</Badge>}
-        {manual && r.override && (
-          <div className="mt-1 max-w-40 text-xs text-slate-600">
-            “{r.override.reason}”<div className="text-slate-500">by {r.override.by}</div>
-          </div>
-        )}
-        {r.warnings.map((w) => (
-          <div key={w} className="mt-1 max-w-56 text-xs text-amber-800">
-            ⚠ {w}
-          </div>
-        ))}
+        {manual && r.override && <Info text={`“${r.override.reason}” – by ${r.override.by}`} />}
+        {r.warnings.length > 0 && <Info text={r.warnings.join(' ')} className="bg-amber-100 text-amber-800" />}
       </td>
-      <td className="w-32 px-3 py-3 text-xs text-slate-600">
+      <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted" title={r.updatedBy ? `by ${r.updatedBy}` : undefined}>
         {r.updatedAt ? formatDateTime(r.updatedAt) : '—'}
-        {r.updatedBy && <div className="text-slate-500">{r.updatedBy}</div>}
       </td>
-      <td className="w-36 px-3 py-3 text-right">
-        <div className="flex flex-col items-stretch gap-1 [&>button]:whitespace-normal">
+      <td className="whitespace-nowrap px-3 py-2 text-right">
+        <div className="flex items-center justify-end gap-1">
+
           {isEditor && r.held && !manual && (
             <Button size="sm" variant="success" onClick={onAccept} loading={busy === `accept:${r.currencyCode}`} title="Make the held API rate effective">
               Accept API rate
@@ -430,28 +295,28 @@ function AuditPanel({ provider, country, refreshKey }: { provider: ProviderId; c
     SIMULATION_RESET: 'Simulation cleared',
   };
   return (
-    <div className="rounded-lg border border-slate-200">
-      <p className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <div className="rounded-lg border border-line">
+      <p className="border-b border-line bg-powder/40 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
         Audit log · latest first
       </p>
       <div className="max-h-72 overflow-auto">
         {events === null ? (
-          <p className="px-3 py-4 text-sm text-slate-500">Loading…</p>
+          <p className="px-3 py-4 text-sm text-muted">Loading…</p>
         ) : events.length === 0 ? (
-          <p className="px-3 py-4 text-sm text-slate-500">No changes recorded yet.</p>
+          <p className="px-3 py-4 text-sm text-muted">No changes recorded yet.</p>
         ) : (
           <table className="min-w-full text-xs">
-            <tbody className="divide-y divide-slate-100">
+            <tbody className={tableBody}>
               {events.map((e) => (
                 <tr key={e.id} className="align-top">
-                  <td className="whitespace-nowrap px-3 py-2 text-slate-500">{formatDateTime(e.at)}</td>
-                  <td className="px-3 py-2 font-medium text-slate-900">{label[e.action]}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-muted">{formatDateTime(e.at)}</td>
+                  <td className="px-3 py-2 font-medium text-ink">{label[e.action]}</td>
                   <td className="px-3 py-2 font-mono">{e.currencyCode ?? '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-2 font-mono text-slate-600">
+                  <td className="whitespace-nowrap px-3 py-2 font-mono text-muted">
                     {e.previousRate ?? '—'} → {e.newRate ?? '—'}
                   </td>
-                  <td className="px-3 py-2 text-slate-600">{e.user}</td>
-                  <td className="px-3 py-2 text-slate-600">{e.reason ? `“${e.reason}”` : e.detail}</td>
+                  <td className="px-3 py-2 text-muted">{e.user}</td>
+                  <td className="px-3 py-2 text-muted">{e.reason ? `“${e.reason}”` : e.detail}</td>
                 </tr>
               ))}
             </tbody>
@@ -464,11 +329,11 @@ function AuditPanel({ provider, country, refreshKey }: { provider: ProviderId; c
 
 function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div className="max-h-[90vh] w-full max-w-3xl overflow-auto rounded-xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-          <h3 className="font-semibold text-slate-900">{title}</h3>
-          <button className="text-slate-400 hover:text-slate-700" onClick={onClose} aria-label="Close">
+        <div className="flex items-center justify-between border-b border-line/60 px-5 py-3">
+          <h3 className="font-semibold text-ink">{title}</h3>
+          <button className="text-muted/70 hover:text-ink" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
@@ -542,11 +407,11 @@ function HistoryDialog({ record, provider, onClose }: { record: EffectiveRate; p
   return (
     <Modal title={`History – ${record.currencyCode} → ${record.baseCurrency} (${record.countryName}, ${record.providerName})`} onClose={onClose}>
       {error && <Alert tone="danger">{error}</Alert>}
-      {!rows && !error && <p className="text-sm text-slate-500">Loading…</p>}
+      {!rows && !error && <p className="text-sm text-muted">Loading…</p>}
       {rows && (
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <table className="min-w-full divide-y divide-line text-sm">
+            <thead className="bg-thead text-left text-xs font-semibold uppercase tracking-wide text-ink/70">
               <tr>
                 <th className="px-2 py-2">When</th>
                 <th className="px-2 py-2">Change</th>
@@ -557,16 +422,16 @@ function HistoryDialog({ record, provider, onClose }: { record: EffectiveRate; p
                 <th className="px-2 py-2">Reason</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className={tableBody}>
               {rows.map((h) => (
                 <tr key={h.id} className="align-top">
-                  <td className="whitespace-nowrap px-2 py-2 text-xs text-slate-600">{formatDateTime(h.at)}</td>
+                  <td className="whitespace-nowrap px-2 py-2 text-xs text-muted">{formatDateTime(h.at)}</td>
                   <td className="px-2 py-2">{kind[h.kind]}</td>
-                  <td className="px-2 py-2 text-right font-mono text-slate-500">{h.previousRate ?? '—'}</td>
+                  <td className="px-2 py-2 text-right font-mono text-muted">{h.previousRate ?? '—'}</td>
                   <td className="px-2 py-2 text-right font-mono">{h.rate || '—'}</td>
                   <td className="whitespace-nowrap px-2 py-2">{h.effectiveDate}</td>
-                  <td className="px-2 py-2 text-slate-600">{h.user}</td>
-                  <td className="px-2 py-2 text-slate-600">{h.reason ?? ''}</td>
+                  <td className="px-2 py-2 text-muted">{h.user}</td>
+                  <td className="px-2 py-2 text-muted">{h.reason ?? ''}</td>
                 </tr>
               ))}
             </tbody>
@@ -580,7 +445,7 @@ function HistoryDialog({ record, provider, onClose }: { record: EffectiveRate; p
 function SqlDialog({ sql, onClose }: { sql: string; onClose: () => void }) {
   return (
     <Modal title="SQL Server mapping preview (not executed)" onClose={onClose}>
-      <pre className="max-h-[65vh] overflow-auto rounded-lg bg-slate-900 p-4 font-mono text-xs leading-relaxed text-slate-100">{sql}</pre>
+      <pre className="max-h-[65vh] overflow-auto rounded-lg bg-ink p-4 font-mono text-xs leading-relaxed text-slate-100">{sql}</pre>
       <div className="mt-3 flex justify-end gap-2">
         <Button onClick={() => void navigator.clipboard?.writeText(sql)}>Copy</Button>
         <Button variant="primary" onClick={onClose}>

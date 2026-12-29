@@ -105,9 +105,9 @@ export const exchangeRateApi = {
     request<ConversionResponse>(`/api/exchange-rates/convert${qs({ provider, rateType, target, from, to, amount })}`),
   getHistory: (provider: ProviderId, target: string, currency: string, days: number, rateType?: string) =>
     request<HistoryResponse>(`/api/exchange-rates/history${qs({ provider, rateType, target, currency, days: String(days) })}`),
-  compare: (target: string, currencies: string[], refresh = false, rateType?: string) =>
+  compare: (target: string, currencies: string[], refresh = false, rateType?: string, providers?: string[]) =>
     request<ComparisonResponse>(
-      `/api/exchange-rates/compare${qs({ rateType, target, currencies: currencies.join(','), refresh: refresh ? 'true' : undefined })}`,
+      `/api/exchange-rates/compare${qs({ rateType, target, providers: providers?.join(','), currencies: currencies.join(','), refresh: refresh ? 'true' : undefined })}`,
     ),
 };
 

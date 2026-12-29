@@ -3,7 +3,7 @@ import type { AppConfig } from '../config.js';
 import { normaliseCurrencyCode, parseCurrencyList } from '../lib/currency.js';
 import { parsePositiveDecimal } from '../lib/decimal.js';
 import { AppError } from '../lib/errors.js';
-import { compareSources, type RateSourceRegistry } from '../services/rateSources.js';
+import { COMPARE_IDS, compareSources, type RateSourceRegistry } from '../services/rateSources.js';
 
 const isTrue = (v: unknown) => v === 'true' || v === '1';
 
@@ -69,7 +69,11 @@ export function createExchangeRateController(sources: RateSourceRegistry, config
       const target = targetOf(req);
       const list = parseCurrencyList(req.query.currencies);
       const currencies = list.length ? list : config.defaultCurrencies;
-      res.json(await compareSources(sources, config, target, currencies, isTrue(req.query.refresh), rateTypeOf(req)));
+      // ?providers=exchangerate-api,currencyapi-com limits the comparison (e.g. when a provider is hidden in the UI).
+      const wanted = typeof req.query.providers === 'string' && req.query.providers ? req.query.providers.split(',').map((s) => s.trim()) : undefined;
+      const unknown = wanted?.filter((id) => !(COMPARE_IDS as readonly string[]).includes(id)) ?? [];
+      if (unknown.length) throw new AppError(400, 'VALIDATION_ERROR', `Unknown provider(s): ${unknown.join(', ')}.`);
+      res.json(await compareSources(sources, config, target, currencies, isTrue(req.query.refresh), rateTypeOf(req), wanted));
     },
 
     /** GET /api/exchange-rates/convert?from=USD&to=INR&amount=100 */

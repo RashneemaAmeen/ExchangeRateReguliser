@@ -39,7 +39,7 @@ export function RatesToolbar(p: Props) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Field label="Target (base) currency" hint="Rates are shown as 1 unit of foreign currency = X target">
+        <Field label="Base currency" info="Rates are shown as 1 unit of foreign currency = X base currency.">
           <select className={inputClass} value={p.target} onChange={(e) => p.onTargetChange(e.target.value)}>
             {TARGET_OPTIONS.map((c) => (
               <option key={c} value={c}>
@@ -50,7 +50,7 @@ export function RatesToolbar(p: Props) {
           </select>
         </Field>
 
-        <Field label="Search / filter">
+        <Field label="Search">
           <input
             className={inputClass}
             placeholder="Code or name, e.g. rupee"
@@ -60,7 +60,7 @@ export function RatesToolbar(p: Props) {
           />
         </Field>
 
-        <Field label="Add currency from list">
+        <Field label="Add currency">
           <div className="flex gap-2">
             <select className={inputClass} value={toAdd} onChange={(e) => setToAdd(e.target.value)}>
               <option value="">Select…</option>
@@ -105,7 +105,7 @@ export function RatesToolbar(p: Props) {
         <Button onClick={p.onRefresh} loading={p.loadingAction === 'refresh'} title="Reload from the server (may use its short-lived cache)">
           Refresh Rates
         </Button>
-        <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
+        <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
         <Button variant="ghost" onClick={p.onShowAll}>
           Show all currencies
         </Button>

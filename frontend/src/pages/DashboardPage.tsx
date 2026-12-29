@@ -43,12 +43,6 @@ export function DashboardPage(p: DashboardProps) {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900">
-        <strong>Reference rates only.</strong>{' '}
-        {rates.data?.disclaimer ??
-          'Rates are indicative mid-market reference rates, published once per day. They are not bank buy/sell or transaction rates and not real-time.'}{' '}
-        For customer invoices and payments, use the rate agreed with your bank.
-      </div>
 
       <ProviderSelector
         value={p.providerView}
@@ -58,16 +52,13 @@ export function DashboardPage(p: DashboardProps) {
         onOandaRateTypeChange={p.onOandaRateTypeChange}
       />
 
-      <StatusPanel data={rates.data} status={rates.status} error={rates.error} />
+      {/* In Compare All Providers each provider's date is shown in the comparison itself. */}
+      {!comparing && <StatusPanel data={rates.data} status={rates.status} error={rates.error} />}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <Card
           title={comparing ? 'Exchange Rate Overview · Compare All Providers' : 'Exchange Rate Overview'}
-          subtitle={
-            comparing
-              ? `Foreign currency → ${target} from all providers. ExchangeRate-API is the reference for the difference.`
-              : `Foreign currency → ${target} · ${p.providerOptions.find((o) => o.id === p.dataProvider)?.label ?? p.dataProvider}`
-          }
+          subtitle={comparing ? `In ${target} · difference vs ExchangeRate-API` : `In ${target} · ${p.providerOptions.find((o) => o.id === p.dataProvider)?.label ?? p.dataProvider}`}
           className="min-w-0"
         >
           <div className="space-y-5">
@@ -106,17 +97,23 @@ export function DashboardPage(p: DashboardProps) {
               />
             )}
             {comparing ? (
-              <p className="text-xs text-slate-500">
-                Rates By Exchange Rate API (https://www.exchangerate-api.com) · Exchange rates provided by currencyapi.com · Exchange rates provided by OANDA
+              <p className="text-xs text-muted">
+                {['Rates By Exchange Rate API (https://www.exchangerate-api.com)', ...comparison.data?.providers.filter((s) => !s.reference).map((s) => `Exchange rates provided by ${s.label}`) ?? []].join(' · ')}
               </p>
             ) : (
-              rates.data && <p className="text-xs text-slate-500">{rates.data.provider.attribution}</p>
+              rates.data && <p className="text-xs text-muted">{rates.data.provider.attribution}</p>
             )}
           </div>
         </Card>
 
         <div className="space-y-5">
-          <ConverterCard target={target} currencies={rates.currencies} provider={p.dataProvider} rateType={rateType} />
+          <ConverterCard
+            target={target}
+            currencies={rates.currencies}
+            provider={p.dataProvider}
+            providerLabel={p.providerOptions.find((o) => o.id === p.dataProvider)?.label ?? p.dataProvider}
+            rateType={rateType}
+          />
           {historyCode && !comparing && (
             <HistoryPanel target={target} currency={historyCode} provider={p.dataProvider} rateType={rateType} onClose={() => p.onHistoryCodeChange(null)} />
           )}

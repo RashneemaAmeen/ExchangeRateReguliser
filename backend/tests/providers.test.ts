@@ -236,6 +236,18 @@ describe('GET /api/exchange-rates/compare (all providers)', () => {
     expect(res.body.providers[0].ok).toBe(true);
   });
 
+  it('compares only the requested providers, never calling the hidden one', async () => {
+    const { app, oanda } = build();
+    const res = await request(app).get('/api/exchange-rates/compare?currencies=USD&providers=exchangerate-api,currencyapi-com').expect(200);
+    expect(res.body.providers.map((p: { id: string }) => p.id)).toEqual(['exchangerate-api', 'currencyapi-com']);
+    expect(Object.keys(res.body.rows[0].rates)).toEqual(['exchangerate-api', 'currencyapi-com']);
+    expect(oanda.calls).toBe(0);
+    // the reference is always included, and unknown ids are rejected
+    const onlyOther = await request(app).get('/api/exchange-rates/compare?currencies=USD&providers=currencyapi-com').expect(200);
+    expect(onlyOther.body.providers[0].id).toBe('exchangerate-api');
+    await request(app).get('/api/exchange-rates/compare?currencies=USD&providers=nope').expect(400);
+  });
+
   it('is read-only: comparing never creates or changes effective ERP rates', async () => {
     const { app } = build();
     await request(app).get('/api/exchange-rates/compare?currencies=USD,EUR').expect(200);

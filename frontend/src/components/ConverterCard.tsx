@@ -6,7 +6,13 @@ import { Alert, Button, Card, Field, inputClass } from './ui';
 
 const AMOUNT_RE = /^\d{1,15}(\.\d{1,12})?$/;
 
-export function ConverterCard({ target, currencies, provider, rateType }: { target: string; currencies: CurrencyOption[]; provider: ProviderId; rateType?: string }) {
+export function ConverterCard({ target, currencies, provider, providerLabel, rateType }: {
+  target: string;
+  currencies: CurrencyOption[];
+  provider: ProviderId;
+  providerLabel: string;
+  rateType?: string;
+}) {
   const [amount, setAmount] = useState('1000');
   const [from, setFrom] = useState('USD');
   const [to, setTo] = useState(target);
@@ -35,7 +41,7 @@ export function ConverterCard({ target, currencies, provider, rateType }: { targ
   };
 
   return (
-    <Card title="Currency conversion calculator" subtitle="Indicative only – uses reference rates, not transaction rates">
+    <Card title="Currency converter" subtitle={`Indicative · ${providerLabel} rates`}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -89,14 +95,14 @@ export function ConverterCard({ target, currencies, provider, rateType }: { targ
       )}
 
       {result && (
-        <div className="mt-4 rounded-lg bg-slate-50 p-4">
-          <p className="text-sm text-slate-500">
+        <div className="mt-4 rounded-lg bg-powder/40 p-4">
+          <p className="text-sm text-muted">
             {groupDigits(result.amount)} {result.from} =
           </p>
-          <p className="tabular mt-1 font-mono text-2xl font-semibold text-slate-900">
-            {groupDigits(result.result)} <span className="text-base text-slate-500">{result.to}</span>
+          <p className="tabular mt-1 font-mono text-2xl font-semibold text-ink">
+            {groupDigits(result.result)} <span className="text-base text-muted">{result.to}</span>
           </p>
-          <dl className="mt-3 space-y-1 text-xs text-slate-600">
+          <dl className="mt-3 space-y-1 text-xs text-muted">
             <div className="flex justify-between gap-2">
               <dt>Rate</dt>
               <dd className="tabular font-mono">
@@ -122,9 +128,6 @@ export function ConverterCard({ target, currencies, provider, rateType }: { targ
               </dd>
             </div>
           </dl>
-          <p className="mt-2 text-xs text-slate-500">
-            Result rounded half-up to {result.resultDecimalPlaces} decimal place(s) ({result.to} minor units).
-          </p>
         </div>
       )}
     </Card>

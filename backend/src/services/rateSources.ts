@@ -216,8 +216,11 @@ export async function compareSources(
   currencies: string[],
   forceRefresh = false,
   oandaRateType?: string | null,
+  /** Providers to include (the reference, ExchangeRate-API, is always included). Default: all. */
+  providerIds?: string[],
 ) {
-  const sources = COMPARE_IDS.map((id) => registry.get(id));
+  const ids = COMPARE_IDS.filter((id, i) => i === 0 || !providerIds?.length || providerIds.includes(id));
+  const sources = ids.map((id) => registry.get(id));
   const refSource = sources[0]!;
   const settled = await Promise.allSettled(
     sources.map((s) => s.ratesFor(s.id === 'oanda' ? oandaRateType : undefined).getCountryRates(target, currencies, forceRefresh)),
